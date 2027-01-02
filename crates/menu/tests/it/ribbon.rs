@@ -234,6 +234,44 @@ fn a_scrolling_row_scrolled_to_its_end_shows_its_last_group() {
     assert!(painted(&fixture, "Five3"), "the last group shows at the row's end");
 }
 
+/// At a 600-point room, a ribbon whose groups do not fit shows the overflow chevron on the side the hidden groups
+/// lie on, and a click on it scrolls the row: "Scroll ribbon right" in left-to-right, "Scroll ribbon left" in
+/// right-to-left.
+#[trial]
+fn an_overflowing_ribbon_shows_and_uses_the_end_chevron_in_both_directions() {
+    const ROOM: f32 = 600.0;
+    const GROUPS: [&str; 6] = ["First group", "Second group", "Third group", "Fourth group", "Fifth group", "Sixth group"];
+    for direction in [Direction::Ltr, Direction::Rtl] {
+        let mut fixture = Fixture::new(move |ui| {
+            let tabs = [RibbonTab::new(0_usize, "Home")];
+            let look = RibbonLook::default().fit(RibbonFit::Scroll);
+            let _ = Ribbon::new("Ribbon", &tabs, Bind::given(0_usize)).look(look).show(ui, |row, _| {
+                for title in GROUPS {
+                    group(row, title, title, &WIDE);
+                }
+            });
+        });
+        fixture.direction(direction).room(vec2(ROOM, 300.0)).motion(MotionMode::Reduced).settle();
+        let (end, start) =
+            if direction.is_rtl() { ("Scroll ribbon left", "Scroll ribbon right") } else { ("Scroll ribbon right", "Scroll ribbon left") };
+        let chevron = fixture.by_label(end).expect("the overflowing row shows the end chevron");
+        assert!(fixture.by_label(start).is_none(), "the start chevron is absent while the row is at its start");
+        if direction.is_rtl() {
+            assert!(chevron.rect.center().x < ROOM / 2.0, "the end chevron sits on the left: {:?}", chevron.rect);
+        } else {
+            assert!(chevron.rect.center().x > ROOM / 2.0, "the end chevron sits on the right: {:?}", chevron.rect);
+        }
+        let first = fixture.by_label(GROUPS[0]).expect("the first group shows").rect;
+        fixture.click(&chevron).settle();
+        let moved = fixture.by_label(GROUPS[0]).expect("the first group still shows").rect;
+        if direction.is_rtl() {
+            assert!(moved.left() > first.left() + 1.0, "clicking the end chevron scrolls the row: {first:?} then {moved:?}");
+        } else {
+            assert!(moved.left() < first.left() - 1.0, "clicking the end chevron scrolls the row: {first:?} then {moved:?}");
+        }
+    }
+}
+
 /// A gallery's More list hangs from its More button, below the ribbon row, clear of a taller control beside the
 /// gallery, not from the gallery's own shorter rect.
 #[trial]
